@@ -224,31 +224,57 @@ async function getContext() {
 
   let canvas;
 
-  if (node != null) {
-    canvas = new UniCanvas(canvasId, node.getContext("2d"), node);
-  } else {
-    // #ifdef WEB
-    dpr = 1;
-    // #endif
-    // #ifdef MP-ALIPAY || MP-LARK
-    dpr = devicePixelRatio;
-    // #endif
-    // #ifdef MP-TOUTIAO
-    dpr = isPc ? 1 : devicePixelRatio;
-    // #endif
-    // #ifndef WEB || MP-ALIPAY || MP-LARK || MP-TOUTIAO
-    dpr = isPc ? devicePixelRatio : 1;
-    // #endif
+  // 尝试使用 Canvas 2D
+  if (node != null && useCanvas2D.value) {
+    try {
+      const context2d = node.getContext("2d");
 
-    canvas = new UniCanvas(canvasId, uni.createCanvasContext(canvasId, vueThis), null);
+      // 检查 context 是否有效
+      if (context2d != null && typeof context2d === "object") {
+        // Canvas 2D 成功，直接返回
+        canvas = new UniCanvas(canvasId, context2d, node);
+        return {
+          top,
+          left,
+          width,
+          height,
+          node,
+          canvas,
+          dpr
+        };
+      } else {
+        // context 为 null 或无效
+        console.warn("[UniEcharts] Canvas 2D getContext('2d') returned null or invalid, fallback to legacy Canvas");
+      }
+    } catch (error) {
+      // Canvas 2D 初始化失败，记录错误
+      console.warn("[UniEcharts] Canvas 2D initialization failed, fallback to legacy Canvas:", error);
+    }
+    // 如果 Canvas 2D 失败，继续执行降级逻辑
   }
+
+  // 降级到 legacy Canvas
+  // #ifdef WEB
+  dpr = 1;
+  // #endif
+  // #ifdef MP-ALIPAY || MP-LARK
+  dpr = devicePixelRatio;
+  // #endif
+  // #ifdef MP-TOUTIAO
+  dpr = isPc ? 1 : devicePixelRatio;
+  // #endif
+  // #ifndef WEB || MP-ALIPAY || MP-LARK || MP-TOUTIAO
+  dpr = isPc ? devicePixelRatio : 1;
+  // #endif
+
+  canvas = new UniCanvas(canvasId, uni.createCanvasContext(canvasId, vueThis), null);
 
   return {
     top,
     left,
     width,
     height,
-    node,
+    node: null,  // legacy 模式下 node 为 null
     canvas,
     dpr
   };
